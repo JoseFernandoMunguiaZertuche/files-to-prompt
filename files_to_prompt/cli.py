@@ -24,6 +24,24 @@ EXT_TO_LANG = {
 }
 
 
+def matches_path_rule(parts, rule_parts):
+    # As in git, * stays within one directory and ** spans any number of them.
+    # A rule that matches a directory also covers everything inside it.
+    if not rule_parts:
+        return True
+    if rule_parts[0] == "**":
+        if len(rule_parts) == 1:
+            return bool(parts)
+        return any(
+            matches_path_rule(parts[i:], rule_parts[1:]) for i in range(len(parts))
+        )
+    return (
+        bool(parts)
+        and fnmatch(parts[0], rule_parts[0])
+        and matches_path_rule(parts[1:], rule_parts[1:])
+    )
+
+
 def should_ignore(path, gitignore_rules):
     for base_dir, rule in gitignore_rules:
         if not rule or rule.startswith("#"):
@@ -43,7 +61,7 @@ def should_ignore(path, gitignore_rules):
         if relative == ".." or relative.startswith("../"):
             continue
         if anchored or "/" in pattern:
-            if fnmatch(relative, pattern) or relative.startswith(pattern + "/"):
+            if matches_path_rule(relative.split("/"), pattern.split("/")):
                 return True
         elif fnmatch(os.path.basename(path), pattern):
             return True

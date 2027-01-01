@@ -476,3 +476,21 @@ def test_nested_gitignore_rule_does_not_apply_outside_its_directory(tmpdir):
         assert result.exit_code == 0
         assert "cache/ignored.txt" not in result.output
         assert "included.txt" in result.output
+
+
+def test_gitignore_star_stays_within_one_directory(tmpdir):
+    runner = CliRunner()
+    with tmpdir.as_cwd():
+        os.makedirs("test_dir/docs/guide")
+        os.makedirs("test_dir/src/lib/tmp")
+        with open("test_dir/.gitignore", "w") as f:
+            f.write("docs/*.md\n**/tmp\n")
+        for path in ("docs/index.md", "docs/guide/start.md", "src/lib/tmp/a.txt"):
+            with open(f"test_dir/{path}", "w") as f:
+                f.write("content")
+
+        result = runner.invoke(cli, ["test_dir"])
+        assert result.exit_code == 0
+        assert "docs/index.md" not in result.output
+        assert "docs/guide/start.md" in result.output
+        assert "src/lib/tmp/a.txt" not in result.output
